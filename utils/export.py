@@ -1,5 +1,6 @@
 import json
 import csv
+from dataclasses import fields
 from typing import List
 from models import BusinessResult
 
@@ -10,10 +11,8 @@ def save_to_json(results: List[BusinessResult], filepath: str) -> None:
 
 
 def save_to_csv(results: List[BusinessResult], filepath: str) -> None:
-    if not results:
-        return
-    fieldnames = list(results[0].to_dict().keys())
-    with open(filepath, "w", newline="", encoding="utf-8") as f:
+    fieldnames = [f.name for f in fields(BusinessResult)]
+    with open(filepath, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for r in results:

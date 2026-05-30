@@ -46,7 +46,7 @@ class TestExport:
             path = f.name
         try:
             save_to_csv(sample_results, path)
-            with open(path, "r", newline="") as f:
+            with open(path, "r", newline="", encoding="utf-8-sig") as f:
                 reader = csv.DictReader(f)
                 rows = list(reader)
             assert len(rows) == 2
@@ -67,7 +67,11 @@ class TestExport:
         path = os.path.join(tempfile.gettempdir(), "test_empty.csv")
         try:
             save_to_csv([], path)
-            assert not os.path.exists(path)
+            with open(path, "r", newline="", encoding="utf-8-sig") as f:
+                reader = csv.DictReader(f)
+                rows = list(reader)
+            assert len(rows) == 0
+            assert reader.fieldnames is not None
         finally:
             if os.path.exists(path):
                 os.unlink(path)
