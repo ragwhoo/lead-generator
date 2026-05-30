@@ -97,7 +97,7 @@ class App(ctk.CTk):
         def _detect():
             loc = detect_location()
             if loc and loc.get("city"):
-                self.location_entry.configure(placeholder_text=loc["city"])
+                self.after(0, lambda: self.location_entry.configure(placeholder_text=loc["city"]))
         threading.Thread(target=_detect, daemon=True).start()
 
     def _start_scrape(self):
@@ -105,21 +105,6 @@ class App(ctk.CTk):
         if not keyword:
             messagebox.showwarning("Input Required", "Please enter a keyword.")
             return
-
-        location = ""
-        if self.use_geo_var.get():
-            loc = detect_location()
-            if loc and loc.get("city"):
-                location = loc["city"]
-            else:
-                location = self.location_entry.get().strip() or self.location_entry._placeholder_text or ""
-        else:
-            location = self.location_entry.get().strip()
-            if not location:
-                messagebox.showwarning("Input Required", "Please enter a location.")
-                return
-
-        max_results = int(self.max_results_var.get())
 
         for w in self.table_frame.winfo_children():
             w.destroy()
@@ -129,16 +114,39 @@ class App(ctk.CTk):
         self.cancel_btn.configure(state="normal")
         self.export_btn.configure(state="disabled")
         self.progress_bar.set(0)
-        self.status_var.set("Starting scrape...")
+        self.status_var.set("Detecting location...")
 
         self.scraper = ScraperEngine(headless=True)
+        max_results = int(self.max_results_var.get())
         threading.Thread(
             target=self._run_scrape,
-            args=(keyword, location, max_results),
+            args=(keyword, max_results),
             daemon=True,
         ).start()
 
-    def _run_scrape(self, keyword: str, location: str, max_results: int):
+    def _resolve_location(self) -> str:
+        location = ""
+        if self.use_geo_var.get():
+            try:
+                loc = detect_location()
+                if loc and loc.get("city"):
+                    location = loc["city"]
+            except Exception:
+                pass
+            if not location:
+                location = self.location_entry.get().strip() or self.location_entry.cget("placeholder_text") or ""
+        else:
+            location = self.location_entry.get().strip()
+        return location
+
+    def _run_scrape(self, keyword: str, max_results: int):
+        location = self._resolve_location()
+        if not location:
+            self.after(0, lambda: messagebox.showwarning("Input Required", "Please enter a location."))
+            self.after(0, lambda: self.scrape_btn.configure(state="normal"))
+            self.after(0, lambda: self.cancel_btn.configure(state="disabled"))
+            return
+
         async def _scrape():
             def on_result(result: BusinessResult):
                 self.after(0, self._add_result_row, result)
@@ -187,6 +195,7 @@ class App(ctk.CTk):
         self.scrape_btn.configure(state="normal")
         self.cancel_btn.configure(state="disabled")
         self.status_var.set(f"Error: {error_msg}")
+        messagebox.showerror("Scrape Error", error_msg)
 
     def _cancel_scrape(self):
         if self.scraper:
