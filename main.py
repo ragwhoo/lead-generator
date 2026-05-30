@@ -1,6 +1,5 @@
 import sys
 import os
-import subprocess
 import threading
 from pathlib import Path
 import tkinter as tk
@@ -23,18 +22,7 @@ def _browser_installed() -> bool:
     return any(p.name.startswith("chromium-") for p in bd.iterdir())
 
 
-def _get_playwright_cli() -> str:
-    if getattr(sys, "frozen", False):
-        base = sys._MEIPASS
-        candidate = os.path.join(base, "playwright.exe")
-        if os.path.exists(candidate):
-            return candidate
-    return "playwright"
-
-
 def _install_browser():
-    cli = _get_playwright_cli()
-
     win = tk.Tk()
     win.title("Installing Browser")
     win.geometry("450x130")
@@ -51,11 +39,12 @@ def _install_browser():
 
     def _run():
         try:
-            r = subprocess.run(
-                [cli, "install", "chromium"],
-                capture_output=True, text=True, timeout=600
-            )
-            result["ok"] = r.returncode == 0
+            old_argv = list(sys.argv)
+            sys.argv = ["playwright", "install", "chromium"]
+            from playwright.__main__ import main as playwright_cli
+            playwright_cli()
+            sys.argv = old_argv
+            result["ok"] = True
         except Exception:
             result["ok"] = False
         win.after(0, win.destroy)
@@ -84,10 +73,10 @@ def main():
     if not ok:
         messagebox.showerror(
             "Installation Failed",
-            "Could not install Chromium automatically.\n\n"
-            "Please open a terminal and run:\n"
-            "  playwright install chromium\n\n"
-            "Then launch the app again."
+            f"Could not install Chromium automatically.\n\n"
+            f"Please open a terminal and run:\n"
+            f"  playwright install chromium\n\n"
+            f"Then launch the app again."
         )
         return
 
